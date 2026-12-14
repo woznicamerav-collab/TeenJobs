@@ -223,3 +223,8 @@ docker compose down
 A community platform connecting teenagers with local job opportunities.
 
 Azure DevOps and GitHub integration test.
+# my-auth-app
+מערכת הרשמה וכניסה: React + FastAPI + Supabase
+
+## הרצה
+docker compose up --build
