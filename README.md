@@ -227,4 +227,4 @@ Azure DevOps and GitHub integration test.
 מערכת הרשמה וכניסה: React + FastAPI + Supabase
 
 ## הרצה
-docker compose up --build
+docker compose up --builddocker compose up --build
