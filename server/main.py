@@ -92,3 +92,15 @@ def health_check():
 def hello(name: str):
     return {"message": "hello", "name": name}
     
+@app.get("/api/users")
+def get_users():
+    try:
+        res = (
+            supabase.table("users")
+            .select("id, email, created_at")
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return {"users": res.data or []}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load users: {str(e)}")
