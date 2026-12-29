@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
 import Hello from './Hello';
+import RegisterResident from './RegisterResident';
 
 // כתובת השרת — React מדבר עם השרת דרך כתובת זו
 const SERVER_URL = 'http://localhost:8000';
@@ -111,6 +112,12 @@ function App() {
             {mode === 'login' ? 'הירשם כאן' : 'כנס כאן'}
           </span>
         </p>
+
+        <p style={{ textAlign: 'center', marginTop: 4 }}>
+          <Link to="/register-resident" style={{ color: '#4f46e5', textDecoration: 'underline' }}>
+            רישום תושב חדש
+          </Link>
+        </p>
       </div>
     </div>
   );
@@ -119,6 +126,10 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={loggedInUser ? welcomePage : loginPage} />
+      <Route
+        path="/register-resident"
+        element={<RegisterResident serverUrl={SERVER_URL} styles={styles} />}
+      />
       <Route
         path="/hello"
         element={<Hello user={loggedInUser} serverUrl={SERVER_URL} styles={styles} />}
