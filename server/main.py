@@ -33,6 +33,15 @@ class UserCredentials(BaseModel):
     password: str
 
 
+# מבנה הנתונים להרשמת תושב (Task 82)
+class RegisterResidentRequest(BaseModel):
+    email: str
+    password: str
+    full_name: str
+    phone: str | None = None
+    address: str | None = None
+
+
 # --- נקודת קצה: הרשמה ---
 @app.post("/api/register")
 def register(credentials: UserCredentials):
@@ -54,6 +63,36 @@ def register(credentials: UserCredentials):
     }).execute()
 
     return {"message": "ההרשמה הושלמה בהצלחה!"}
+
+
+# --- נקודת קצה: הרשמת תושב (Task 82) ---
+@app.post("/auth/register-resident", status_code=201)
+def register_resident(data: RegisterResidentRequest):
+    # בדיקה אם המייל כבר קיים
+    existing = supabase.table("users").select("id").eq("email", data.email).execute()
+    if existing.data:
+        raise HTTPException(status_code=400, detail="המייל כבר רשום במערכת")
+
+    # הצפנת הסיסמה לפני השמירה
+    password_hash = bcrypt.hashpw(
+        data.password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
+
+    # שמירת התושב בבסיס הנתונים
+    result = supabase.table("users").insert({
+        "email": data.email,
+        "password_hash": password_hash,
+        "role": "resident",
+        "full_name": data.full_name,
+        "phone": data.phone,
+        "address": data.address
+    }).execute()
+
+    return {
+        "message": "התושב נרשם בהצלחה!",
+        "user": result.data[0] if result.data else None
+    }
 
 
 # --- נקודת קצה: כניסה ---
@@ -91,4 +130,3 @@ def health_check():
 @app.get("/api/hello/{name}")
 def hello(name: str):
     return {"message": "hello", "name": name}
-    
