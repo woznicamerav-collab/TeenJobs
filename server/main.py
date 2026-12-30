@@ -96,13 +96,20 @@ def register_resident(data: RegisterResidentRequest):
 
 
 # --- נקודת קצה: כניסה ---
-@app.post("/api/login")
-def login(credentials: UserCredentials):
-    email = credentials.email
+def authenticate_user(credentials: UserCredentials):
+    email = credentials.email.strip()
     password = credentials.password
 
+    if not email or not password:
+        raise HTTPException(status_code=400, detail="נא למלא מייל וסיסמה")
+
     # חיפוש המשתמש בבסיס הנתונים
-    result = supabase.table("users").select("*").eq("email", email).execute()
+    result = (
+        supabase.table("users")
+        .select("id, email, password_hash")
+        .eq("email", email)
+        .execute()
+    )
 
     if not result.data:
         raise HTTPException(status_code=401, detail="מייל או סיסמה שגויים")
@@ -118,8 +125,24 @@ def login(credentials: UserCredentials):
     if not password_matches:
         raise HTTPException(status_code=401, detail="מייל או סיסמה שגויים")
 
-    return {"message": f"ברוך הבא, {email}!", "user_id": user["id"]}
+    return {
+        "message": f"ברוך הבא, {user['email']}!",
+        "user_id": user["id"],
+        "user": {
+            "id": user["id"],
+            "email": user["email"]
+        }
+    }
 
+
+@app.post("/auth/login")
+def auth_login(credentials: UserCredentials):
+    return authenticate_user(credentials)
+
+
+@app.post("/api/login")
+def login(credentials: UserCredentials):
+    return authenticate_user(credentials)
 
 # נקודת קצה לבדיקה שהשרת עובד
 @app.get("/api/health")
