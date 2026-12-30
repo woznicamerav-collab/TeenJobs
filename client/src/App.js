@@ -6,20 +6,52 @@ import Login from './Login';
 
 // כתובת השרת — React מדבר עם השרת דרך כתובת זו
 const SERVER_URL = 'http://localhost:8000';
+const STORAGE_KEY = 'teenjobs_user';
+
+function getStoredUser() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && parsed.email ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 function App() {
-  const [loggedInUser, setLoggedInUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(getStoredUser);
+  const loggedInEmail = currentUser?.email || null;
+
+  const handleLoginSuccess = (userData) => {
+    const normalizedUser =
+      typeof userData === 'string' ? { email: userData } : userData;
+    setCurrentUser(normalizedUser);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizedUser));
+    } catch {
+      // שמירה מקומית לא זמינה
+    }
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // שמירה מקומית לא זמינה
+    }
+  };
 
   // מסך ברוך הבא — למשתמש מחובר
   const welcomePage = (
     <div style={styles.container}>
       <div style={styles.card}>
         <h1 style={styles.title}>✅ ברוך הבא!</h1>
-        <p style={{ textAlign: 'center', color: '#555' }}>{loggedInUser}</p>
+        <p style={{ textAlign: 'center', color: '#555' }}>{loggedInEmail}</p>
         <Link to="/hello" style={{ textAlign: 'center', color: '#4f46e5' }}>
           לדף hello
         </Link>
-        <button style={styles.button} onClick={() => setLoggedInUser(null)}>
+        <button style={styles.button} onClick={handleLogout}>
           התנתק
         </button>
       </div>
@@ -32,13 +64,13 @@ function App() {
       <Route
         path="/"
         element={
-          loggedInUser ? (
+          loggedInEmail ? (
             welcomePage
           ) : (
             <Login
               serverUrl={SERVER_URL}
               styles={styles}
-              onLoginSuccess={setLoggedInUser}
+              onLoginSuccess={handleLoginSuccess}
             />
           )
         }
@@ -46,13 +78,13 @@ function App() {
       <Route
         path="/login"
         element={
-          loggedInUser ? (
+          loggedInEmail ? (
             <Navigate to="/" replace />
           ) : (
             <Login
               serverUrl={SERVER_URL}
               styles={styles}
-              onLoginSuccess={setLoggedInUser}
+              onLoginSuccess={handleLoginSuccess}
             />
           )
         }
@@ -64,7 +96,7 @@ function App() {
       <Route
         path="/hello"
         element={
-          <Hello user={loggedInUser} serverUrl={SERVER_URL} styles={styles} />
+          <Hello user={loggedInEmail} serverUrl={SERVER_URL} styles={styles} />
         }
       />
     </Routes>

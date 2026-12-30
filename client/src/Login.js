@@ -28,7 +28,7 @@ function Login({ serverUrl, styles, onLoginSuccess }) {
       return;
     }
 
-    const endpoint = mode === 'login' ? '/api/login' : '/api/register';
+    const endpoint = mode === 'login' ? '/auth/login' : '/api/register';
     setIsLoading(true);
 
     try {
@@ -38,7 +38,7 @@ function Login({ serverUrl, styles, onLoginSuccess }) {
         body: JSON.stringify({ email: trimmedEmail, password }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
         setMessage(
@@ -48,7 +48,11 @@ function Login({ serverUrl, styles, onLoginSuccess }) {
         setIsError(false);
 
         if (mode === 'login') {
-          onLoginSuccess(trimmedEmail);
+          const userData = data.user || {
+            id: data.user_id ?? null,
+            email: trimmedEmail,
+          };
+          onLoginSuccess(userData);
           navigate('/');
         }
       } else {
