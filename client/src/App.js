@@ -1,54 +1,14 @@
 import React, { useState } from 'react';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import Hello from './Hello';
 import RegisterResident from './RegisterResident';
+import Login from './Login';
 
 // כתובת השרת — React מדבר עם השרת דרך כתובת זו
 const SERVER_URL = 'http://localhost:8000';
 
 function App() {
-  // משתני state — כמו משתנים גלובליים שגורמים לדף להתרענן כשמשתנים
-  const [mode, setMode] = useState('login');      // 'login' או 'register'
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [isError, setIsError] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState(null);
-
-  // פונקציה לשליחת בקשה לשרת
-  const handleSubmit = async () => {
-    if (!email || !password) {
-      setMessage('נא למלא מייל וסיסמה');
-      setIsError(true);
-      return;
-    }
-
-    const endpoint = mode === 'login' ? '/api/login' : '/api/register';
-
-    try {
-      const response = await fetch(`${SERVER_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setMessage(data.message);
-        setIsError(false);
-        if (mode === 'login') {
-          setLoggedInUser(email);
-        }
-      } else {
-        setMessage(data.detail || 'אירעה שגיאה');
-        setIsError(true);
-      }
-    } catch (err) {
-      setMessage('לא ניתן להתחבר לשרת');
-      setIsError(true);
-    }
-  };
 
   // מסך ברוך הבא — למשתמש מחובר
   const welcomePage = (
@@ -59,65 +19,9 @@ function App() {
         <Link to="/hello" style={{ textAlign: 'center', color: '#4f46e5' }}>
           לדף hello
         </Link>
-        <button
-          style={styles.button}
-          onClick={() => { setLoggedInUser(null); setEmail(''); setPassword(''); setMessage(''); }}
-        >
+        <button style={styles.button} onClick={() => setLoggedInUser(null)}>
           התנתק
         </button>
-      </div>
-    </div>
-  );
-
-  // מסך כניסה / הרשמה
-  const loginPage = (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <h1 style={styles.title}>
-          {mode === 'login' ? '🔐 כניסה' : '📝 הרשמה'}
-        </h1>
-
-        <input
-          style={styles.input}
-          type="email"
-          placeholder="כתובת מייל"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-
-        <input
-          style={styles.input}
-          type="password"
-          placeholder="סיסמה"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-
-        <button style={styles.button} onClick={handleSubmit}>
-          {mode === 'login' ? 'כניסה' : 'הרשמה'}
-        </button>
-
-        {message && (
-          <p style={{ color: isError ? 'red' : 'green', textAlign: 'center', marginTop: 12 }}>
-            {message}
-          </p>
-        )}
-
-        <p style={{ textAlign: 'center', marginTop: 16, color: '#666' }}>
-          {mode === 'login' ? 'אין לך חשבון? ' : 'כבר רשום? '}
-          <span
-            style={{ color: '#4f46e5', cursor: 'pointer', textDecoration: 'underline' }}
-            onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(''); }}
-          >
-            {mode === 'login' ? 'הירשם כאן' : 'כנס כאן'}
-          </span>
-        </p>
-
-        <p style={{ textAlign: 'center', marginTop: 4 }}>
-          <Link to="/register-resident" style={{ color: '#4f46e5', textDecoration: 'underline' }}>
-            רישום תושב חדש
-          </Link>
-        </p>
       </div>
     </div>
   );
@@ -125,14 +29,43 @@ function App() {
   // הדפים של האפליקציה — כל כתובת מציגה רכיב אחר
   return (
     <Routes>
-      <Route path="/" element={loggedInUser ? welcomePage : loginPage} />
+      <Route
+        path="/"
+        element={
+          loggedInUser ? (
+            welcomePage
+          ) : (
+            <Login
+              serverUrl={SERVER_URL}
+              styles={styles}
+              onLoginSuccess={setLoggedInUser}
+            />
+          )
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          loggedInUser ? (
+            <Navigate to="/" replace />
+          ) : (
+            <Login
+              serverUrl={SERVER_URL}
+              styles={styles}
+              onLoginSuccess={setLoggedInUser}
+            />
+          )
+        }
+      />
       <Route
         path="/register-resident"
         element={<RegisterResident serverUrl={SERVER_URL} styles={styles} />}
       />
       <Route
         path="/hello"
-        element={<Hello user={loggedInUser} serverUrl={SERVER_URL} styles={styles} />}
+        element={
+          <Hello user={loggedInUser} serverUrl={SERVER_URL} styles={styles} />
+        }
       />
     </Routes>
   );
@@ -146,7 +79,7 @@ const styles = {
     justifyContent: 'center',
     background: '#f0f2f5',
     fontFamily: 'Arial, sans-serif',
-    direction: 'rtl'
+    direction: 'rtl',
   },
   card: {
     background: 'white',
@@ -156,12 +89,12 @@ const styles = {
     width: '360px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '12px'
+    gap: '12px',
   },
   title: {
     textAlign: 'center',
     color: '#1a1a2e',
-    marginBottom: '8px'
+    marginBottom: '8px',
   },
   input: {
     padding: '12px',
@@ -169,7 +102,7 @@ const styles = {
     border: '1px solid #ddd',
     fontSize: '16px',
     outline: 'none',
-    textAlign: 'right'
+    textAlign: 'right',
   },
   button: {
     padding: '12px',
@@ -179,8 +112,8 @@ const styles = {
     borderRadius: '8px',
     fontSize: '16px',
     cursor: 'pointer',
-    marginTop: '4px'
-  }
+    marginTop: '4px',
+  },
 };
 
 export default App;
