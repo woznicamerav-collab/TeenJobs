@@ -26,22 +26,23 @@
 ## ארכיטקטורה
 
 ```
-┌─────────────────────────────────────────────┐
-│  BROWSER — לקוח React (PORT 3000)            │
-│     דף הרשמה            דף כניסה               │
-└──────────────────┬──────────────────────────┘
-                   │  HTTP REST API (JSON)
-                   ▼
-┌─────────────────────────────────────────────┐
-│  SERVER — FastAPI Python (PORT 8000)        │
-│     POST /api/register    POST /api/login   │
-└──────────────────┬──────────────────────────┘
-                   │  Supabase Python Client (HTTPS)
-                   ▼
-┌─────────────────────────────────────────────┐
-│  DATABASE — Supabase (ענן)                   │
-│     טבלת users: id, email, password_hash     │
-└─────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│  BROWSER — לקוח React (PORT 3000)                        │
+│     Login.js (/ , /login)   RegisterResident.js          │
+└───────────────────────────┬──────────────────────────────┘
+                            │  HTTP REST API (JSON)
+                            ▼
+┌──────────────────────────────────────────────────────────┐
+│  SERVER — FastAPI Python (PORT 8000)                     │
+│     POST /auth/login       POST /auth/register-resident  │
+│     POST /api/register     POST /api/login               │
+└───────────────────────────┬──────────────────────────────┘
+                            │  Supabase Python Client (HTTPS)
+                            ▼
+┌──────────────────────────────────────────────────────────┐
+│  DATABASE — Supabase (ענן)                               │
+│     טבלת users: id, email, password_hash, ...            │
+└──────────────────────────────────────────────────────────┘
 ```
 
 - **לקוח (React)** — הדפדפן מציג ממשק גרפי ש-React בונה באופן דינמי. שכבה זו אחראית רק על מה שהמשתמש רואה ועל שליחת בקשות לשרת.
@@ -53,10 +54,13 @@
 הלקוח והשרת מדברים דרך בקשות HTTP בפורמט JSON:
 
 | Endpoint | Method | תיאור |
-|----------|--------|-------|
-| `/api/register` | POST | הרשמת משתמש חדש |
-| `/api/login` | POST | כניסה למשתמש קיים |
+|----------|--------|--------|
+| `/auth/login` | POST | כניסה למשתמש קיים (מחזיר `message`, `user_id`, ו-`user: { id, email }`) |
+| `/auth/register-resident` | POST | רישום תושב חדש (`201 Created`) |
+| `/api/register` | POST | הרשמת משתמש חדש (נתיב בסיס) |
+| `/api/login` | POST | כניסה למשתמש קיים (נתיב בסיס, מפנה לאותה פונקציית אימות) |
 | `/api/health` | GET | בדיקה שהשרת עובד |
+| `/api/hello/{name}` | GET | נקודת בדיקה לדוגמה |
 
 ---
 
@@ -74,8 +78,11 @@
     ├── package.json      # ספריות JavaScript
     ├── public/index.html
     └── src/
-        ├── index.js      # נקודת הכניסה של React
-        └── App.js        # קוד הלקוח — מסכי כניסה/הרשמה
+        ├── index.js             # נקודת הכניסה של React
+        ├── App.js               # ניהול נתיבים (Routes) ושמירת סשן ב-localStorage
+        ├── Login.js             # מסך כניסה והרשמה (אימייל/סיסמה, ולידציה ושגיאות)
+        ├── RegisterResident.js  # מסך רישום תושב חדש
+        └── Hello.js             # דף בדיקה לדוגמה
 ```
 
 ---
@@ -152,7 +159,7 @@ docker compose up --build
 ההרצה הראשונה לוקחת 3–5 דקות, כי Docker מוריד images ומתקין תלויות. יופיע הרבה פלט, וזה תקין. חפשו שורות כמו:
 
 ```
-server-1  | INFO:     Uvicorn running on http://0.0.0.0:8000
+server-1  | INFO:     Uvicorn running on [http://0.0.0.0:8000](http://0.0.0.0:8000)
 client-1  | Compiled successfully!
 client-1  | You can now view auth-client in the browser.
 ```
@@ -192,8 +199,7 @@ docker compose down
 ### שרת — `server/main.py`
 
 - **`@app.post("/api/register")`** — decorator שמגדיר שהפונקציה תרוץ כשמגיעה בקשת POST לנתיב הזה (בדומה ל-function pointer ב-C++).
-- **הרשמה** — בודקת אם המייל כבר קיים בטבלה; אם לא, מצפינה את הסיסמה ושומרת את המשתמש.
-- **כניסה** — מחפשת את המשתמש לפי מייל ומשווה את הסיסמה שהתקבלה לגרסה המוצפנת.
+- **`@app.post("/auth/login")` ו-`@app.post("/api/login")`** — משתמשים בפונקציית `authenticate_user` המאמתת שהשדות אינם ריקים, מחפשת את המשתמש לפי מייל ומשווה את הסיסמה לגרסה המוצפנת.
 - **`bcrypt`** — ספרייה להצפנת סיסמאות. לעולם לא שומרים סיסמאות כטקסט גלוי!
 - **CORS** — מאפשר לדפדפן (בכתובת `localhost:3000`) לתקשר עם שרת בכתובת אחרת (`localhost:8000`).
 - **`HTTPException`** — שגיאה שמוחזרת ללקוח עם קוד HTTP (400 = שגיאת לקוח, 401 = לא מורשה).
@@ -201,13 +207,14 @@ docker compose down
 
 ספריות Python מוגדרות ב-`server/requirements.txt`: `fastapi`, `uvicorn` (שרת ההרצה), `supabase`, `python-dotenv`, `bcrypt`.
 
-### לקוח — `client/src/App.js`
+### לקוח — `client/src/App.js` ו-`client/src/Login.js`
 
 - **`useState`** — פונקציה של React לניהול משתנים דינמיים. כשהערך משתנה, הדף מתרענן אוטומטית.
 - **`fetch(...)`** — שליחת בקשת HTTP לשרת (בדומה ל-`curl` בשורת הפקודה).
 - **`async/await`** — תחביר לטיפול בפעולות שלוקחות זמן (כמו המתנה לתשובת השרת).
-- **`onClick`, `onChange`** — מטפלי אירועים (event handlers), בדומה ל-callback functions ב-C++.
-- המשתנה `mode` קובע אם מוצג מסך כניסה או הרשמה; לאחר כניסה מוצלחת מוצג מסך "ברוך הבא".
+- **`onClick`, `onChange`, `onSubmit`** — מטפלי אירועים (event handlers), בדומה ל-callback functions ב-C++.
+- **`react-router-dom`** — ניווט בין דפי האפליקציה (`/`, `/login`, `/register-resident`, `/hello`).
+- **`localStorage` (`teenjobs_user`)** — שמירת פרטי המשתמש המחובר בדפדפן כדי לשמור על ההתחברות גם לאחר רענון הדף (`F5`), ומחיקתו בלחיצה על "התנתק".
 
 ### Docker Compose — `docker-compose.yml`
 
@@ -218,13 +225,32 @@ docker compose down
 - **`env_file: .env`** — העברת כל משתני הסביבה מקובץ `.env` לתוך הקונטיינר.
 - **`volumes`** — סנכרון קבצים בין המחשב לקונטיינר, כך ששינויי קוד מתעדכנים מיד בלי לבנות מחדש.
 
+---
+
 ## TeenJobs
 
 A community platform connecting teenagers with local job opportunities.
 
-Azure DevOps and GitHub integration test.
-# my-auth-app
-מערכת הרשמה וכניסה: React + FastAPI + Supabase
+### תהליך התחברות (Login — Tasks 85–88)
 
-## הרצה
-docker compose up --builddocker compose up --build
+#### נתיבי צד לקוח (Frontend)
+- `/` ו-`/login` — מסך כניסה והרשמה (`client/src/Login.js`) עם ולידציה למייל וסיסמה, מצב טעינה והודעות שגיאה בעברית.
+- `/register-resident` — טופס רישום תושב חדש (`client/src/RegisterResident.js`).
+- `/hello` — דף בדיקה למשתמש המחובר (`client/src/Hello.js`).
+
+#### זרימת אימות ושמירת סשן
+1. טופס הכניסה שולח בקשת `POST /auth/login` לשרת עם `{ email, password }`.
+2. השרת בודק שהשדות לא ריקים (`400` אם חסר שדה), מחפש את המשתמש ב-Supabase ומאמת את הסיסמה מול `password_hash` באמצעות `bcrypt` (`401` אם הפרטים שגויים).
+3. בכניסה תקינה (`200`), השרת מחזיר `{ message, user_id, user: { id, email } }`.
+4. הלקוח שומר את פרטי המשתמש ב-`localStorage` תחת המפתח `teenjobs_user` ומציג את מסך "ברוך הבא"; לחיצה על "התנתק" מנקה את המפתח ומחזירה למסך הכניסה.
+
+#### בדיקה מלאה ב-Docker
+```bash
+docker compose up -d --build
+```
+בדיקות אימות:
+1. ב-`http://localhost:8000/docs` מופיעה נקודת הקצה `POST /auth/login`.
+2. ב-`http://localhost:3000`: שליחת שדות ריקים מציגה `נא למלא מייל וסיסמה`, ומייל לא תקין מציג `נא להזין כתובת מייל תקינה`.
+3. פרטים שגויים מחזירים `401` ומציגים `מייל או סיסמה שגויים`.
+4. כניסה עם פרטים תקינים מעבירה למסך "ברוך הבא"; רענון הדף (`F5`) שומר על המשתמש מחובר דרך `localStorage`.
+5. לחיצה על "התנתק" מוחקת את `teenjobs_user` ומחזירה למסך הכניסה.
